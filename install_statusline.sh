@@ -48,6 +48,7 @@ done
 CLAUDE_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 TARGET="$CLAUDE_DIR/$TARGET_NAME"
 SETTINGS="$CLAUDE_DIR/settings.json"
+PRICES="${CLAUDE_STATUSLINE_PRICES:-$CLAUDE_DIR/statusline.prices}"
 
 die() { echo "error: $*" >&2; exit 1; }
 
@@ -704,6 +705,24 @@ else
     mv "$tmp_script" "$TARGET" || die "cannot install $TARGET"
 fi
 
+# A prices file is optional: without it the script uses the table built into it.
+# Seed one on a fresh install so the rates are visible and editable, and never
+# overwrite an existing file — it is the user's.
+prices_created=0
+if [[ ! -f "$PRICES" ]]; then
+    if printf '%s\n' \
+        '# USD per million tokens: prefix|input|output|cache_read|cache_write' \
+        '# Matched by model-name prefix, first match wins. Copy the model id from' \
+        '# the [brackets] at the start of the status line.' \
+        'deepseek-v4.1-flash|0.21|0.84|0.0042|0.21' \
+        'deepseek-v4-pro|0.924|2.772|0.0308|0.924' \
+        'glm-5|0.98|3.08|0.182|0.98' \
+        > "$PRICES.$$" 2>/dev/null; then
+        mv "$PRICES.$$" "$PRICES" 2>/dev/null && prices_created=1
+    fi
+    rm -f "$PRICES.$$" 2>/dev/null
+fi
+
 # settings.json: merge, so padding / refreshInterval / hideVimModeIndicator survive
 # statusLine.command goes through a shell: quote it when needed
 COMMAND=$(shell_quote "$TARGET")
@@ -737,5 +756,11 @@ if [[ -n "$old_cmd" ]] && ! cmd_matches_target "$old_cmd"; then
 fi
 echo
 echo "restart Claude Code to pick it up."
-echo "pricing: put your rates in $CLAUDE_DIR/statusline.prices (prefix|input|output|cache_read|cache_write); it survives reinstalling."
+if [[ "$prices_created" == "1" ]]; then
+    echo "pricing: created $PRICES from the built-in rates; edit it to match your provider."
+elif [[ -f "$PRICES" ]]; then
+    echo "pricing: left your $PRICES alone."
+else
+    echo "pricing: could not create $PRICES; the built-in rates are in use."
+fi
 #echo "cache:   parsed rows live in \${TMPDIR:-/tmp}/claude-statusline-\$UID; set CLAUDE_STATUSLINE_NO_CACHE=1 to disable."
