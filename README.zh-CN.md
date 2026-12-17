@@ -4,7 +4,7 @@
 
 Claude Code 的两行状态栏：这个会话到底花了多少钱。价格由你定，数字直接从 transcript 里算。
 
-<img width="1197" height="93" alt="image" src="https://github.com/user-attachments/assets/6a67f3c1-0fbc-4d68-84bd-e8b445c642dd" />
+<img width="1226" height="97" alt="image" src="https://github.com/user-attachments/assets/6f6e1b0d-56aa-4dc4-8225-b54a70eb610c" />
 
 
 第一行是本轮，第二行是当前模型的整个会话。
