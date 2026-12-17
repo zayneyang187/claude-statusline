@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 # claude-statusline installer.
 #
@@ -516,6 +517,24 @@ strip_jsonc() {
 # --- load settings.json -----------------------------------------------------
 NORMALIZED=""
 JSONC_SEEN=0
+# jq -c would rewrite settings.json as one long line, which is what people
+# complain about first. Match the indentation the file already uses instead;
+# 2 spaces when it cannot be determined.
+INDENT=2
+
+detect_indent() { # $1 = raw settings text
+    local n
+    n=$(printf '%s\n' "$1" | awk '
+        /^ +"/ {
+            match($0, /^ +/)
+            print (RLENGTH > 7 ? 7 : RLENGTH)
+            exit
+        }')
+    case "$n" in
+        ''|0|*[!0-9]*) echo 2 ;;
+        *) echo "$n" ;;
+    esac
+}
 
 load_settings() {
     [[ -f "$SETTINGS" ]] || { NORMALIZED="{}"; return 0; }
@@ -523,10 +542,12 @@ load_settings() {
     raw=$(cat "$SETTINGS" 2>/dev/null) || die "cannot read $SETTINGS"
 
     if NORMALIZED=$(printf '%s' "$raw" | jq -c '.' 2>/dev/null); then
+        INDENT=$(detect_indent "$raw")
         return 0
     fi
     if NORMALIZED=$(printf '%s' "$raw" | strip_jsonc | jq -c '.' 2>/dev/null); then
         JSONC_SEEN=1
+        INDENT=$(detect_indent "$raw")
         return 0
     fi
     die "$SETTINGS is not valid JSON; fix it first (its comments/trailing commas could not be stripped)"
@@ -610,7 +631,7 @@ if [[ "$MODE" == "uninstall" ]]; then
     if cmd_matches_target "$cur"; then
         backup_file "$SETTINGS"
         if printf '%s' "$NORMALIZED" \
-           | jq -c 'del(.statusLine)' > "$SETTINGS.tmp.$$" 2>/dev/null; then
+           | jq --indent "$INDENT" 'del(.statusLine)' > "$SETTINGS.tmp.$$" 2>/dev/null; then
             mv "$SETTINGS.tmp.$$" "$SETTINGS"
             echo "removed statusLine from $SETTINGS"
             removed_cfg=1
@@ -688,7 +709,7 @@ fi
 COMMAND=$(shell_quote "$TARGET")
 
 tmp_settings="${SETTINGS}.tmp.$$"
-if printf '%s' "$NORMALIZED" | jq -c \
+if printf '%s' "$NORMALIZED" | jq --indent "$INDENT" \
        --arg cmd "$COMMAND" \
        '.statusLine = ((if (.statusLine | type) == "object" then .statusLine else {} end)
                       + {type:"command", command:$cmd})' \
@@ -717,4 +738,4 @@ fi
 echo
 echo "restart Claude Code to pick it up."
 echo "pricing: put your rates in $CLAUDE_DIR/statusline.prices (prefix|input|output|cache_read|cache_write); it survives reinstalling."
-echo "cache:   parsed rows live in \${TMPDIR:-/tmp}/claude-statusline-\$UID; set CLAUDE_STATUSLINE_NO_CACHE=1 to disable."
+#echo "cache:   parsed rows live in \${TMPDIR:-/tmp}/claude-statusline-\$UID; set CLAUDE_STATUSLINE_NO_CACHE=1 to disable."
